@@ -1,0 +1,531 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Bulk Email Sender</title>
+    <style>
+      :root {
+        --primary: #1a73e8;
+        --secondary: #5f6368;
+        --bg: #f8f9fa;
+        --card-bg: rgba(255, 255, 255, 0.9);
+        --glass-bg: rgba(255, 255, 255, 0.7);
+        --glass-border: rgba(255, 255, 255, 0.3);
+      }
+      body {
+        font-family:
+          "Segoe UI",
+          Roboto,
+          Helvetica,
+          Arial,
+          sans-serif;
+        background: linear-gradient(135deg, #e0eafc 0%, #cfdef3 100%);
+        min-height: 100vh;
+        margin: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 20px;
+      }
+      .container {
+        max-width: 800px;
+        width: 100%;
+        background: var(--card-bg);
+        padding: 40px;
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        backdrop-filter: blur(10px);
+        display: none; /* Hidden by default until auth check */
+      }
+      .login-container {
+        max-width: 400px;
+        width: 100%;
+        background: var(--glass-bg);
+        padding: 40px;
+        border-radius: 20px;
+        box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border: 1px solid var(--glass-border);
+        display: none;
+        text-align: center;
+      }
+      h2 {
+        margin-top: 0;
+        color: #202124;
+        font-size: 24px;
+        margin-bottom: 24px;
+      }
+      input,
+      textarea,
+      select {
+        width: 100%;
+        padding: 12px;
+        margin: 8px 0 20px;
+        box-sizing: border-box;
+        border: 1px solid #dadce0;
+        border-radius: 8px;
+        font-size: 14px;
+        transition: border-color 0.2s;
+      }
+      #recipients {
+        font-family: "Cascadia Code", "Source Code Pro", Menlo, Monaco, Consolas, "Courier New", monospace;
+        background: #fdfdfd;
+        color: #202124;
+      }
+      input:focus,
+      textarea:focus,
+      select:focus {
+        outline: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.2);
+      }
+      .cred-box {
+        margin-bottom: 20px;
+        padding: 20px;
+        border: 1px solid #eee;
+        border-radius: 8px;
+        background: #fafafa;
+        display: none;
+      }
+      button {
+        background: var(--primary);
+        color: white;
+        padding: 12px 30px;
+        border: none;
+        cursor: pointer;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 500;
+        transition:
+          background 0.2s,
+          transform 0.1s;
+        width: 100%;
+      }
+      button:hover {
+        background: #1557b0;
+      }
+      button:active {
+        transform: scale(0.98);
+      }
+      label {
+        font-weight: 600;
+        display: block;
+        margin-bottom: 4px;
+        color: #3c4043;
+        font-size: 14px;
+        text-align: left;
+      }
+      .hint {
+        font-size: 12px;
+        color: #70757a;
+        margin-top: -15px;
+        margin-bottom: 15px;
+        display: block;
+        text-align: left;
+      }
+      .loader {
+        border: 2px solid #f3f3f3;
+        border-top: 2px solid var(--primary);
+        border-radius: 50%;
+        width: 16px;
+        height: 16px;
+        animation: spin 1s linear infinite;
+        display: inline-block;
+        vertical-align: middle;
+        margin-right: 8px;
+        display: none;
+      }
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+      .preview-box {
+        margin-top: 24px;
+        border: 1px solid #eee;
+        border-radius: 8px;
+        padding: 16px;
+        background: #fdfdfd;
+        font-size: 14px;
+        max-height: 250px;
+        overflow-y: auto;
+        display: none;
+      }
+      .preview-item {
+        padding: 8px 0;
+        border-bottom: 1px solid #f1f3f4;
+      }
+      .logout-btn {
+        background: transparent;
+        color: var(--secondary);
+        border: 1px solid #dadce0;
+        margin-top: 20px;
+        width: auto;
+        padding: 8px 16px;
+        font-size: 14px;
+      }
+      .logout-btn:hover {
+        background: #f1f3f4;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Login Form -->
+    <div id="loginSection" class="login-container">
+      <h2>🔐 Admin Login</h2>
+      <div id="loginError" style="color: #d93025; margin-bottom: 15px; font-size: 14px; display: none;"></div>
+      <label>Email Address</label>
+      <input type="email" id="loginEmail" placeholder="admin@admin.com" />
+      <label>Password</label>
+      <input type="password" id="loginPass" placeholder="••••••••" />
+      <button onclick="login()">Login</button>
+    </div>
+
+    <!-- Main Content -->
+    <div id="mainSection" class="container">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; border-bottom: 1px solid #eee; padding-bottom: 15px;">
+        <h2 style="margin: 0; color: var(--primary);">📧 Bulk Sender</h2>
+        <button class="logout-btn" onclick="logout()">Logout</button>
+      </div>
+
+      <label>Email Provider</label>
+      <select id="provider" onchange="handleProviderChange()">
+        <option value="smtp">Custom SMTP</option>
+        <option value="sendgrid">SendGrid</option>
+        <option value="brevo">Brevo</option>
+        <option value="resend">Resend</option>
+        <option value="postmark">Postmark</option>
+        <option value="mailgun">Mailgun</option>
+        <option value="ses">Amazon SES</option>
+        <option value="mailersend">MailerSend</option>
+        <option value="loops">Loops</option>
+        <option value="sendlayer">SendLayer</option>
+      </select>
+
+      <div id="creds-smtp" class="cred-box">
+        <label>SMTP Host</label>
+        <input type="text" id="smtp-host" placeholder="smtp.mailtrap.io" />
+        <label>SMTP Port</label>
+        <input type="text" id="smtp-port" placeholder="587" />
+        <label>SMTP User</label>
+        <input type="text" id="smtp-user" placeholder="username" />
+        <label>SMTP Password</label>
+        <input type="password" id="smtp-pass" placeholder="password" />
+        <label>From Email</label>
+        <input type="text" id="smtp-from" placeholder="noreply@domain.com" />
+      </div>
+
+      <div id="creds-sendgrid" class="cred-box">
+        <label>SendGrid API Key</label>
+        <input type="password" id="sg-key" placeholder="SG.xxxxx" />
+        <label>From Email</label>
+        <input type="text" id="sg-from" placeholder="noreply@domain.com" />
+      </div>
+
+      <div id="creds-brevo" class="cred-box">
+        <label>Brevo API Key</label>
+        <input type="password" id="brevo-key" placeholder="xkeysib-xxxxx" />
+        <label>From Email</label>
+        <input type="text" id="brevo-from" placeholder="noreply@domain.com" />
+      </div>
+
+      <div id="creds-resend" class="cred-box">
+        <label>Resend API Key</label>
+        <input type="password" id="resend-key" placeholder="re_xxxxx" />
+        <label>From Email</label>
+        <input type="text" id="resend-from" placeholder="noreply@domain.com" />
+      </div>
+
+      <div id="creds-postmark" class="cred-box">
+        <label>Postmark Server Token (API Key)</label>
+        <input type="password" id="postmark-key" placeholder="xxxxx-xxxx-xxxx" />
+        <label>From Email</label>
+        <input type="text" id="postmark-from" placeholder="noreply@domain.com" />
+      </div>
+
+      <div id="creds-mailgun" class="cred-box">
+        <label>Mailgun SMTP Username</label>
+        <input type="text" id="mailgun-user" placeholder="postmaster@your.mailgun.domain" />
+        <label>Mailgun SMTP Password</label>
+        <input type="password" id="mailgun-pass" placeholder="xxxxx" />
+        <label>From Email</label>
+        <input type="text" id="mailgun-from" placeholder="noreply@domain.com" />
+      </div>
+
+      <div id="creds-ses" class="cred-box">
+        <label>Amazon SES SMTP Username</label>
+        <input type="text" id="ses-user" placeholder="AKIA..." />
+        <label>Amazon SES SMTP Password</label>
+        <input type="password" id="ses-pass" placeholder="xxxxx" />
+        <label>AWS Region (e.g. us-east-1)</label>
+        <input type="text" id="ses-region" placeholder="us-east-1" />
+        <label>From Email</label>
+        <input type="text" id="ses-from" placeholder="noreply@domain.com" />
+      </div>
+
+      <div id="creds-mailersend" class="cred-box">
+        <label>MailerSend API Key</label>
+        <input type="password" id="mailersend-key" placeholder="xxxxx" />
+        <label>From Email</label>
+        <input type="text" id="mailersend-from" placeholder="noreply@domain.com" />
+      </div>
+
+      <div id="creds-loops" class="cred-box">
+        <label>Loops API Key</label>
+        <input type="password" id="loops-key" placeholder="xxxxx" />
+        <label>From Email</label>
+        <input type="text" id="loops-from" placeholder="noreply@domain.com" />
+      </div>
+
+      <div id="creds-sendlayer" class="cred-box">
+        <label>SendLayer API Key</label>
+        <input type="password" id="sendlayer-key" placeholder="sl_xxxxx" />
+        <label>From Email</label>
+        <input type="text" id="sendlayer-from" placeholder="noreply@domain.com" />
+      </div>
+
+      <label>Message (HTML supported)</label>
+      <textarea id="message" rows="6" placeholder="Write your email body..."></textarea>
+
+      <label>Recipients (JSON Format)</label>
+      <span class="hint">Provide an array of objects with "worker" and "receiver" properties.</span>
+      <textarea id="recipients" rows="8" placeholder='[
+  {
+    "worker": "Admin",
+    "receiver": {
+      "name": "Recipient Name",
+      "email": "recipient@example.com"
+    }
+  }
+]'></textarea>
+
+      <button id="sendBtn" onclick="sendEmails()">
+        <div class="loader" id="loader"></div>
+        <span id="btnText">Send Emails</span>
+      </button>
+      <div id="result" style="margin-top: 20px; font-weight: bold; text-align: center;"></div>
+
+      <div id="previewBox" class="preview-box">
+        <strong>Sent to:</strong>
+        <div id="previewList"></div>
+      </div>
+    </div>
+
+    <script>
+      async function checkAuth() {
+        try {
+          const res = await fetch("/api/auth/status");
+          const data = await res.json();
+          if (data.authenticated) {
+            document.getElementById("loginSection").style.display = "none";
+            document.getElementById("mainSection").style.display = "block";
+            loadCredentials();
+          } else {
+            document.getElementById("loginSection").style.display = "block";
+            document.getElementById("mainSection").style.display = "none";
+          }
+        } catch (e) {
+          console.error("Auth check failed", e);
+        }
+      }
+
+      async function login() {
+        const username = document.getElementById("loginEmail").value;
+        const password = document.getElementById("loginPass").value;
+        const errorDiv = document.getElementById("loginError");
+
+        try {
+          const res = await fetch("/api/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ username, password }),
+          });
+          const data = await res.json();
+          if (data.success) {
+            checkAuth();
+          } else {
+            errorDiv.innerText = data.message;
+            errorDiv.style.display = "block";
+          }
+        } catch (e) {
+          errorDiv.innerText = "Connection error";
+          errorDiv.style.display = "block";
+        }
+      }
+
+      async function logout() {
+        await fetch("/api/auth/logout", { method: "POST" });
+        checkAuth();
+      }
+
+      function parseLaxJson(str) {
+        let cleaned = str.replace(/,\s*([\]}])/g, "$1");
+        return JSON.parse(cleaned);
+      }
+
+      async function sendEmails() {
+        saveCredentials();
+        const resultDiv = document.getElementById("result");
+        const btn = document.getElementById("sendBtn");
+        const loader = document.getElementById("loader");
+        const btnText = document.getElementById("btnText");
+        const previewBox = document.getElementById("previewBox");
+        const previewList = document.getElementById("previewList");
+
+        resultDiv.innerText = "";
+        previewBox.style.display = "none";
+        previewList.innerHTML = "";
+        btn.disabled = true;
+        loader.style.display = "inline-block";
+        btnText.innerText = "Sending...";
+
+        let recipients = [];
+        try {
+          const recipientsRaw = document.getElementById("recipients").value;
+          if (recipientsRaw.trim()) recipients = parseLaxJson(recipientsRaw);
+        } catch (err) {
+          resultDiv.innerText = "Invalid JSON in Recipients field.";
+          resultDiv.style.color = "red";
+          btn.disabled = false;
+          loader.style.display = "none";
+          btnText.innerText = "Send Emails";
+          return;
+        }
+
+        try {
+          const provider = document.getElementById("provider").value;
+          let credentials = {};
+          if (provider === "smtp") {
+            credentials = {
+              host: document.getElementById("smtp-host").value,
+              port: document.getElementById("smtp-port").value,
+              user: document.getElementById("smtp-user").value,
+              pass: document.getElementById("smtp-pass").value,
+              fromEmail: document.getElementById("smtp-from").value,
+            };
+          } else if (provider === "sendgrid") {
+            credentials = {
+              apiKey: document.getElementById("sg-key").value,
+              fromEmail: document.getElementById("sg-from").value,
+            };
+          } else if (provider === "brevo") {
+            credentials = {
+              apiKey: document.getElementById("brevo-key").value,
+              fromEmail: document.getElementById("brevo-from").value,
+            };
+          } else if (provider === "resend") {
+            credentials = {
+              apiKey: document.getElementById("resend-key").value,
+              fromEmail: document.getElementById("resend-from").value,
+            };
+          } else if (provider === "postmark") {
+            credentials = {
+              apiKey: document.getElementById("postmark-key").value,
+              fromEmail: document.getElementById("postmark-from").value,
+            };
+          } else if (provider === "mailgun") {
+            credentials = {
+              user: document.getElementById("mailgun-user").value,
+              pass: document.getElementById("mailgun-pass").value,
+              fromEmail: document.getElementById("mailgun-from").value,
+            };
+          } else if (provider === "ses") {
+            credentials = {
+              user: document.getElementById("ses-user").value,
+              pass: document.getElementById("ses-pass").value,
+              region: document.getElementById("ses-region").value,
+              fromEmail: document.getElementById("ses-from").value,
+            };
+          } else if (provider === "mailersend") {
+            credentials = {
+              apiKey: document.getElementById("mailersend-key").value,
+              fromEmail: document.getElementById("mailersend-from").value,
+            };
+          } else if (provider === "loops") {
+            credentials = {
+              apiKey: document.getElementById("loops-key").value,
+              fromEmail: document.getElementById("loops-from").value,
+            };
+          } else if (provider === "sendlayer") {
+            credentials = {
+              apiKey: document.getElementById("sendlayer-key").value,
+              fromEmail: document.getElementById("sendlayer-from").value,
+            };
+          }
+
+          const res = await fetch("/api/email/send-bulk", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              provider,
+              credentials,
+              message: document.getElementById("message").value,
+              recipients,
+            }),
+          });
+          if (res.status === 401) return checkAuth();
+          const data = await res.json();
+          resultDiv.innerText = data.message || "Request completed.";
+          resultDiv.style.color = res.ok ? "green" : "red";
+
+          if (res.ok && recipients.length > 0) {
+            previewBox.style.display = "block";
+            recipients.forEach((r) => {
+              const div = document.createElement("div");
+              div.className = "preview-item";
+              div.innerHTML = `<strong>${r.receiver?.name || "Unknown"}</strong> &lt;${r.receiver?.email || ""}&gt; <em>(worker: ${r.worker || "N/A"})</em>`;
+              previewList.appendChild(div);
+            });
+          }
+        } catch (err) {
+          resultDiv.innerText = "Fetch error: " + err.message;
+          resultDiv.style.color = "red";
+        } finally {
+          btn.disabled = false;
+          loader.style.display = "none";
+          btnText.innerText = "Send Emails";
+        }
+      }
+
+      function handleProviderChange() {
+        document.querySelectorAll(".cred-box").forEach((el) => (el.style.display = "none"));
+        const provider = document.getElementById("provider").value;
+        if (provider) {
+          const matchedBox = document.getElementById(`creds-${provider}`);
+          if (matchedBox) matchedBox.style.display = "block";
+        }
+      }
+
+      function loadCredentials() {
+        const saved = localStorage.getItem("emailCreds2");
+        if (saved) {
+          try {
+            const data = JSON.parse(saved);
+            const inputs = document.querySelectorAll('input[type="text"], input[type="password"]');
+            inputs.forEach((input) => {
+              if (data[input.id] !== undefined) input.value = data[input.id];
+            });
+            if (data.provider) document.getElementById("provider").value = data.provider;
+          } catch (e) {}
+        }
+        handleProviderChange();
+      }
+
+      function saveCredentials() {
+        const data = { provider: document.getElementById("provider").value };
+        const inputs = document.querySelectorAll('input[type="text"], input[type="password"]');
+        inputs.forEach((input) => {
+          if (input.id) data[input.id] = input.value;
+        });
+        localStorage.setItem("emailCreds2", JSON.stringify(data));
+      }
+
+      window.onload = checkAuth;
+    </script>
+  </body>
+</html>
+  </body>
+</html>
