@@ -88,144 +88,149 @@ async function sendBulkEmails(
     brevoClient = createBrevoClient(apiKey);
   }
 
+  // Use p-limit to restrict concurrent email sending (e.g., max 10 at a time) to prevent connection spikes/limits.
+  const limit = (await import('p-limit')).default(15);
+
   const sendPromises = recipients.map((item) => {
-    const { worker, receiver } = item;
-    const recipientName = receiver.name || "User";
-    const recipientEmail = receiver.email.trim();
-    const subject = receiver.name || "Notification";
-    const workerName = worker || FROM_NAME;
+    return limit(() => {
+      const { worker, receiver } = item;
+      const recipientName = receiver.name || "User";
+      const recipientEmail = receiver.email.trim();
+      const subject = receiver.name || "Notification";
+      const workerName = worker || FROM_NAME;
 
-    const htmlContent = generateEmailTemplate({
-      name: recipientName,
-      message: baseMessage,
-      appName: workerName,
-      worker: workerName,
-    });
+      const htmlContent = generateEmailTemplate({
+        name: recipientName,
+        message: baseMessage,
+        appName: workerName,
+        worker: workerName,
+      });
 
-    const textContent = htmlContent.replace(/<[^>]*>/g, "");
+      const textContent = htmlContent.replace(/<[^>]*>/g, "");
 
-    switch (activeProvider) {
-      case "sendgrid":
-        return sgMail.send({
-          to: recipientEmail,
-          from: { email: dynamicFromEmail, name: workerName },
-          subject,
-          text: textContent,
-          html: htmlContent,
-        });
-
-      case "brevo":
-        return brevoClient.transactionalEmails.sendTransacEmail({
-          subject,
-          htmlContent,
-          sender: { name: workerName, email: dynamicFromEmail },
-          to: [{ email: recipientEmail, name: recipientName }],
-          textContent,
-        });
-
-      case "resend":
-        return fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${credentials.apiKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            from: `${workerName} <${dynamicFromEmail}>`,
-            to: [recipientEmail],
-            subject: subject,
-            html: htmlContent,
-          }),
-        }).then(async (res) => {
-          if (!res.ok) throw new Error(await res.text());
-          return res.json();
-        });
-
-      case "postmark":
-        return fetch("https://api.postmarkapp.com/email", {
-          method: "POST",
-          headers: {
-            "X-Postmark-Server-Token": credentials.apiKey,
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            From: `${workerName} <${dynamicFromEmail}>`,
-            To: recipientEmail,
-            Subject: subject,
-            HtmlBody: htmlContent,
-            MessageStream: "outbound",
-          }),
-        }).then(async (res) => {
-          if (!res.ok) throw new Error(await res.text());
-          return res.json();
-        });
-
-      case "mailersend":
-        return fetch("https://api.mailersend.com/v1/email", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${credentials.apiKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
+      switch (activeProvider) {
+        case "sendgrid":
+          return sgMail.send({
+            to: recipientEmail,
             from: { email: dynamicFromEmail, name: workerName },
-            to: [{ email: recipientEmail, name: recipientName }],
-            subject: subject,
+            subject,
+            text: textContent,
             html: htmlContent,
-          }),
-        }).then(async (res) => {
-          if (!res.ok) throw new Error(await res.text());
-        });
+          });
 
-      case "loops":
-        return fetch("https://app.loops.so/api/v1/transactional", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${credentials.apiKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: recipientEmail,
-            transactionalId: "generic-html-fallback",
-            dataItems: { subject: subject, html: htmlContent },
-          }),
-        }).then(async (res) => {
-          if (!res.ok) throw new Error(await res.text());
-        });
+        case "brevo":
+          return brevoClient.transactionalEmails.sendTransacEmail({
+            subject,
+            htmlContent,
+            sender: { name: workerName, email: dynamicFromEmail },
+            to: [{ email: recipientEmail, name: recipientName }],
+            textContent,
+          });
 
-      case "sendlayer":
-        return fetch("https://console.sendlayer.com/api/v1/email", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${credentials.apiKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            From: { email: dynamicFromEmail, name: workerName },
-            To: [{ email: recipientEmail, name: recipientName }],
-            Subject: subject,
-            HTML: htmlContent,
-          }),
-        }).then(async (res) => {
-          if (!res.ok) throw new Error(await res.text());
-        });
+        case "resend":
+          return fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${credentials.apiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              from: `${workerName} <${dynamicFromEmail}>`,
+              to: [recipientEmail],
+              subject: subject,
+              html: htmlContent,
+            }),
+          }).then(async (res) => {
+            if (!res.ok) throw new Error(await res.text());
+            return res.json();
+          });
 
-      case "mailgun":
-      case "ses":
-      case "smtp":
-      default:
-        return dynamicTransporter.sendMail({
-          from: `"${workerName}" <${dynamicFromEmail}>`,
-          to: recipientEmail,
-          subject,
-          text: textContent,
-          html: htmlContent,
-        });
-    }
+        case "postmark":
+          return fetch("https://api.postmarkapp.com/email", {
+            method: "POST",
+            headers: {
+              "X-Postmark-Server-Token": credentials.apiKey,
+              "Content-Type": "application/json",
+              Accept: "application/json",
+            },
+            body: JSON.stringify({
+              From: `${workerName} <${dynamicFromEmail}>`,
+              To: recipientEmail,
+              Subject: subject,
+              HtmlBody: htmlContent,
+              MessageStream: "outbound",
+            }),
+          }).then(async (res) => {
+            if (!res.ok) throw new Error(await res.text());
+            return res.json();
+          });
+
+        case "mailersend":
+          return fetch("https://api.mailersend.com/v1/email", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${credentials.apiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              from: { email: dynamicFromEmail, name: workerName },
+              to: [{ email: recipientEmail, name: recipientName }],
+              subject: subject,
+              html: htmlContent,
+            }),
+          }).then(async (res) => {
+            if (!res.ok) throw new Error(await res.text());
+          });
+
+        case "loops":
+          return fetch("https://app.loops.so/api/v1/transactional", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${credentials.apiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              email: recipientEmail,
+              transactionalId: "generic-html-fallback",
+              dataItems: { subject: subject, html: htmlContent },
+            }),
+          }).then(async (res) => {
+            if (!res.ok) throw new Error(await res.text());
+          });
+
+        case "sendlayer":
+          return fetch("https://console.sendlayer.com/api/v1/email", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${credentials.apiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              From: { email: dynamicFromEmail, name: workerName },
+              To: [{ email: recipientEmail, name: recipientName }],
+              Subject: subject,
+              HTML: htmlContent,
+            }),
+          }).then(async (res) => {
+            if (!res.ok) throw new Error(await res.text());
+          });
+
+        case "mailgun":
+        case "ses":
+        case "smtp":
+        default:
+          return dynamicTransporter.sendMail({
+            from: `"${workerName}" <${dynamicFromEmail}>`,
+            to: recipientEmail,
+            subject,
+            text: textContent,
+            html: htmlContent,
+          });
+      }
+    }); // end limit wrapper
   });
 
-  return Promise.all(sendPromises);
+  return Promise.allSettled(sendPromises);
 }
 
 module.exports = {

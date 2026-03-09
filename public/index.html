@@ -264,28 +264,28 @@
 
       <div id="creds-sendgrid" class="cred-box">
         <label>SendGrid API Key</label>
-        <input type="password" id="sg-key" placeholder="SG.xxxxx" />
+        <input type="text" id="sg-key" placeholder="SG.xxxxx" />
         <label>From Email</label>
         <input type="text" id="sg-from" placeholder="noreply@domain.com" />
       </div>
 
       <div id="creds-brevo" class="cred-box">
         <label>Brevo API Key</label>
-        <input type="password" id="brevo-key" placeholder="xkeysib-xxxxx" />
+        <input type="text" id="brevo-key" placeholder="xkeysib-xxxxx" />
         <label>From Email</label>
         <input type="text" id="brevo-from" placeholder="noreply@domain.com" />
       </div>
 
       <div id="creds-resend" class="cred-box">
         <label>Resend API Key</label>
-        <input type="password" id="resend-key" placeholder="re_xxxxx" />
+        <input type="text" id="resend-key" placeholder="re_xxxxx" />
         <label>From Email</label>
         <input type="text" id="resend-from" placeholder="noreply@domain.com" />
       </div>
 
       <div id="creds-postmark" class="cred-box">
         <label>Postmark Server Token (API Key)</label>
-        <input type="password" id="postmark-key" placeholder="xxxxx-xxxx-xxxx" />
+        <input type="text" id="postmark-key" placeholder="xxxxx-xxxx-xxxx" />
         <label>From Email</label>
         <input type="text" id="postmark-from" placeholder="noreply@domain.com" />
       </div>
@@ -294,7 +294,7 @@
         <label>Mailgun SMTP Username</label>
         <input type="text" id="mailgun-user" placeholder="postmaster@your.mailgun.domain" />
         <label>Mailgun SMTP Password</label>
-        <input type="password" id="mailgun-pass" placeholder="xxxxx" />
+        <input type="text" id="mailgun-pass" placeholder="xxxxx" />
         <label>From Email</label>
         <input type="text" id="mailgun-from" placeholder="noreply@domain.com" />
       </div>
@@ -303,7 +303,7 @@
         <label>Amazon SES SMTP Username</label>
         <input type="text" id="ses-user" placeholder="AKIA..." />
         <label>Amazon SES SMTP Password</label>
-        <input type="password" id="ses-pass" placeholder="xxxxx" />
+        <input type="text" id="ses-pass" placeholder="xxxxx" />
         <label>AWS Region (e.g. us-east-1)</label>
         <input type="text" id="ses-region" placeholder="us-east-1" />
         <label>From Email</label>
@@ -312,21 +312,21 @@
 
       <div id="creds-mailersend" class="cred-box">
         <label>MailerSend API Key</label>
-        <input type="password" id="mailersend-key" placeholder="xxxxx" />
+        <input type="text" id="mailersend-key" placeholder="xxxxx" />
         <label>From Email</label>
         <input type="text" id="mailersend-from" placeholder="noreply@domain.com" />
       </div>
 
       <div id="creds-loops" class="cred-box">
         <label>Loops API Key</label>
-        <input type="password" id="loops-key" placeholder="xxxxx" />
+        <input type="text" id="loops-key" placeholder="xxxxx" />
         <label>From Email</label>
         <input type="text" id="loops-from" placeholder="noreply@domain.com" />
       </div>
 
       <div id="creds-sendlayer" class="cred-box">
         <label>SendLayer API Key</label>
-        <input type="password" id="sendlayer-key" placeholder="sl_xxxxx" />
+        <input type="text" id="sendlayer-key" placeholder="sl_xxxxx" />
         <label>From Email</label>
         <input type="text" id="sendlayer-from" placeholder="noreply@domain.com" />
       </div>
@@ -335,14 +335,14 @@
       <textarea id="message" rows="6" placeholder="Write your email body..."></textarea>
 
       <label>Recipients (JSON Format)</label>
-      <span class="hint">Provide an array of objects with "worker" and "receiver" properties.</span>
+      <span class="hint">Provide an array of objects representing decision makers and their workers.</span>
       <textarea id="recipients" rows="8" placeholder='[
   {
-    "worker": "Admin",
-    "receiver": {
-      "name": "Recipient Name",
-      "email": "recipient@example.com"
-    }
+    "decision_maker": "Mark Bulmer",
+    "position": "",
+    "workers": [
+      { "name": "Kara", "email": "kcline@smith-leonard.com" }
+    ]
   }
 ]'></textarea>
 
@@ -517,11 +517,15 @@
 
           if (res.ok && recipients.length > 0) {
             previewBox.style.display = "block";
-            recipients.forEach((r) => {
-              const div = document.createElement("div");
-              div.className = "preview-item";
-              div.innerHTML = `<strong>${r.receiver?.name || "Unknown"}</strong> &lt;${r.receiver?.email || ""}&gt; <em>(worker: ${r.worker || "N/A"})</em>`;
-              previewList.appendChild(div);
+            recipients.forEach((group) => {
+              if (group.workers && Array.isArray(group.workers)) {
+                group.workers.forEach((w) => {
+                  const div = document.createElement("div");
+                  div.className = "preview-item";
+                  div.innerHTML = `<strong>${w.name || "Unknown"}</strong> &lt;${w.email || ""}&gt; <em>(Decision Maker: ${group.decision_maker || "N/A"})</em>`;
+                  previewList.appendChild(div);
+                });
+              }
             });
           }
         } catch (err) {

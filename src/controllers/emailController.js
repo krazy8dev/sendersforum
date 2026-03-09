@@ -14,29 +14,48 @@ async function sendBulk(req, res) {
     });
   }
 
-  if (recipients.length > 1000) {
-    return res.status(400).json({ message: "Max 1000 recipients per batch" });
+  const flatRecipients = [];
+  let hasInvalid = false;
+
+  for (const group of recipients) {
+    if (!group.workers || !Array.isArray(group.workers)) {
+      hasInvalid = true;
+      break;
+    }
+    for (const w of group.workers) {
+      if (!w || !w.email) {
+        hasInvalid = true;
+      } else {
+        flatRecipients.push({
+          worker: group.decision_maker,
+          receiver: {
+            name: w.name,
+            email: w.email,
+          },
+        });
+      }
+    }
   }
 
-  // Validate recipients structure
-  const invalidRecipients = recipients.filter(
-    (r) => !r || !r.receiver || !r.receiver.email,
-  );
-  if (invalidRecipients.length > 0) {
+  if (hasInvalid || flatRecipients.length === 0) {
     return res.status(400).json({
       message:
-        'Each recipient must have a "receiver" object with an "email" property.',
+        'Each item must have a "workers" array containing objects with an "email" property.',
     });
+  }
+
+  if (flatRecipients.length > 1000) {
+    return res.status(400).json({ message: "Max 1000 total recipients per batch" });
   }
 
   try {
     await emailService.sendBulkEmails(
       message,
-      recipients,
+      flatRecipients,
       provider,
       credentials,
     );
-    res.json({ message: `✅ Sent to ${recipients.length} recipients!` });
+    res.json({ message: `✅ Sent to ${flatRecipients.length} recipients!` });
   } catch (err) {
     console.error("Email sending error:", err);
     res.status(500).json({ message: `❌ Error: ${err.message}` });
