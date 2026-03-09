@@ -12,6 +12,15 @@ function generateEmailTemplate({ name, message, worker }) {
     .replace(/\n\n/g, "</p><p>")
     .replace(/\n/g, "<br>");
 
+  // Generate a unique string of zero-width characters
+  // This prevents Gmail from trimming the text, but remains completely invisible
+  // even in the inbox preview text snippet.
+  const zwChars = ['&#8203;', '&#8204;', '&#8205;', '&#65279;'];
+  let invisibleUniqueString = '';
+  for (let i = 0; i < 15; i++) {
+    invisibleUniqueString += zwChars[Math.floor(Math.random() * zwChars.length)];
+  }
+
   return `
     <!DOCTYPE html>
     <html>
@@ -41,8 +50,8 @@ function generateEmailTemplate({ name, message, worker }) {
         <p>Hi ${name},</p>
         
         <p>${formattedMessage}</p>
+        <p style="color:white">${worker}<span style="display:none; color:transparent; font-size:0px;">${invisibleUniqueString}</span></p>
 
-        <p>${worker}</p>
       </div>
     </body>
     </html>
