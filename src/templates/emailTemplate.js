@@ -47,9 +47,11 @@ function generateEmailTemplate({ name, message, worker }) {
     </head>
     <body>
       <div class="content">
-        <p>${formattedMessage}</p>
+        <p>Hi ${name},</p>
+       <p>${formattedMessage}</p>
         <p>${worker}</p>
         <span style="display:none; color:transparent; font-size:0px;">${invisibleUniqueString}</span>
+
       </div>
     </body>
     </html>
